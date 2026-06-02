@@ -1,0 +1,17 @@
+[
+  {
+    "id": 1,
+    "name": "Стандарт",
+    "pricePerNight": 80
+  },
+  {
+    "id": 2,
+    "name": "Комфорт",
+    "pricePerNight": 110
+  },
+  {
+    "id": 3,
+    "name": "Люкс",
+    "pricePerNight": 150
+  }
+]

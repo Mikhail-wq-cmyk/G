@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Админ‑панель — Бронирования</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef1f5;
+            margin: 0;
+        }
+
+        header {
+            background: #007bff;
+            color: white;
+            padding: 15px 20px;
+            font-size: 22px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logout-btn {
+            background: white;
+            color: #007bff;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .logout-btn:hover {
+            background: #e6e6e6;
+        }
+
+        .container {
+            padding: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+        }
+
+        th {
+            background: #f0f0f0;
+        }
+
+        tr:nth-child(even) {
+            background: #fafafa;
+        }
+
+        .delete-btn {
+            padding: 6px 12px;
+            background: #d9534f;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .delete-btn:hover {
+            background: #b52b27;
+        }
+
+        .empty {
+            margin-top: 20px;
+            font-size: 18px;
+            color: #666;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<script>
+    function getCookie(name) {
+        return document.cookie.split("; ").find(row => row.startsWith(name + "="));
+    }
+
+    if (!getCookie("admin")) {
+        window.location.href = "/login.html";
+    }
+</script>
+
+<header>
+    Админ‑панель бронирований
+    <button class="logout-btn" onclick="logout()">Выйти</button>
+</header>
+
+<div class="container">
+    <table id="bookingsTable">
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Комната</th>
+            <th>Гость</th>
+            <th>Заезд</th>
+            <th>Выезд</th>
+            <th>Цена</th>
+            <th>Действие</th>
+        </tr>
+        </thead>
+        <tbody id="bookingsBody"></tbody>
+    </table>
+
+    <div id="emptyMsg" class="empty" style="display:none;">
+        Пока нет бронирований.
+    </div>
+</div>
+
+<script>
+    function logout() {
+        document.cookie = "admin=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+        window.location.href = "/login.html";
+    }
+
+    async function loadBookings() {
+        const res = await fetch("/bookings");
+        const data = await res.json();
+
+        const body = document.getElementById("bookingsBody");
+        const emptyMsg = document.getElementById("emptyMsg");
+
+        body.innerHTML = "";
+
+        if (data.length === 0) {
+            emptyMsg.style.display = "block";
+            return;
+        } else {
+            emptyMsg.style.display = "none";
+        }
+
+        data.forEach(b => {
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+            <td>${b.id}</td>
+            <td>${b.roomId}</td>
+            <td>${b.guestName}</td>
+            <td>${b.checkIn}</td>
+            <td>${b.checkOut}</td>
+            <td>${b.totalPrice} BYN</td>
+            <td><button class="delete-btn" onclick="deleteBooking(${b.id})">Удалить</button></td>
+        `;
+
+            body.appendChild(row);
+        });
+    }
+
+    async function deleteBooking(id) {
+        await fetch("/bookings/" + id, { method: "DELETE" });
+        loadBookings();
+    }
+
+    loadBookings();
+</script>
+
+</body>
+</html>

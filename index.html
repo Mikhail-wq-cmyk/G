@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Бронирование номеров</title>
+    <style>
+        body {
+            font-family: Arial;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .room {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .room img {
+            width: 100%;
+            border-radius: 10px;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            background: #0056b3;
+        }
+
+        .booking-card {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        input[type="date"] {
+            padding: 6px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Выберите номер</h1>
+
+<div id="rooms"></div>
+
+<hr>
+
+<h2>Все бронирования</h2>
+<div id="bookings"></div>
+
+<script>
+    const PRICES = { 1: 80, 2: 110, 3: 150 };
+
+    const rooms = [
+        { id: 1, name: "Комната 101", price: 80, img: "img/room1.jpg" },
+        { id: 2, name: "Комната 102", price: 110, img: "img/room2.jpg" },
+        { id: 3, name: "Комната 103", price: 150, img: "img/room3.jpg" }
+    ];
+
+    // Ограничения дат
+    const today = new Date();
+    const maxDate = new Date();
+    maxDate.setMonth(maxDate.getMonth() + 6);
+
+    const minStr = today.toISOString().split("T")[0];
+    const maxStr = maxDate.toISOString().split("T")[0];
+
+    // Жёсткая валидация даты
+    function validateDate(input) {
+        const value = input.value;
+        if (!value) return false;
+
+        const parts = value.split("-");
+        if (parts.length !== 3) {
+            alert("Неверный формат даты");
+            input.value = "";
+            return false;
+        }
+
+        const year = Number(parts[0]);
+        const month = Number(parts[1]);
+        const day = Number(parts[2]);
+
+        // Год
+        if (year !== 2026) {
+            alert("Бронирование доступно только в 2026 году");
+            input.value = "";
+            return false;
+        }
+
+        // Месяц
+        if (month < 1 || month > 12) {
+            alert("Неверный месяц");
+            input.value = "";
+            return false;
+        }
+
+        // День
+        if (day < 1 || day > 31) {
+            alert("Неверный день");
+            input.value = "";
+            return false;
+        }
+
+        const selected = new Date(value);
+
+        if (selected < today) {
+            alert("Дата не может быть раньше сегодняшней");
+            input.value = "";
+            return false;
+        }
+
+        if (selected > maxDate) {
+            alert("Максимальный срок бронирования — 6 месяцев вперёд");
+            input.value = "";
+            return false;
+        }
+
+        return true;
+    }
+
+    function renderRooms() {
+        const box = document.getElementById("rooms");
+        box.innerHTML = "";
+
+        rooms.forEach(room => {
+            const div = document.createElement("div");
+            div.className = "room";
+
+            div.innerHTML = `
+                <img src="${room.img}">
+                <h3>${room.name}</h3>
+                <p>Цена: ${room.price} BYN / сутки</p>
+
+                <label>Имя гостя:</label><br>
+                <input id="guest-${room.id}"><br><br>
+
+                <label>Дата заезда:</label><br>
+                <input type="date" id="in-${room.id}" min="${minStr}" max="${maxStr}" oninput="validateDate(this)"><br><br>
+
+                <label>Дата выезда:</label><br>
+                <input type="date" id="out-${room.id}" min="${minStr}" max="${maxStr}" oninput="validateDate(this)"><br><br>
+
+                <button class="btn" onclick="book(${room.id})">Забронировать</button>
+            `;
+
+            box.appendChild(div);
+        });
+    }
+
+    async function book(roomId) {
+        const guest = document.getElementById(`guest-${roomId}`).value;
+        const checkIn = document.getElementById(`in-${roomId}`).value;
+        const checkOut = document.getElementById(`out-${roomId}`).value;
+
+        if (!validateDate(document.getElementById(`in-${roomId}`))) return;
+        if (!validateDate(document.getElementById(`out-${roomId}`))) return;
+
+        const days = (new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24);
+        if (days <= 0) {
+            alert("Дата выезда должна быть позже даты заезда");
+            return;
+        }
+
+        const totalPrice = PRICES[roomId] * days;
+
+        const booking = { roomId, guestName: guest, checkIn, checkOut, totalPrice };
+
+        await fetch("http://localhost:8081/bookings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(booking)
+        });
+
+        loadBookings();
+    }
+
+    async function loadBookings() {
+        const res = await fetch("http://localhost:8081/bookings");
+        const data = await res.json();
+
+        const box = document.getElementById("bookings");
+        box.innerHTML = "";
+
+        data.forEach(b => {
+            const div = document.createElement("div");
+            div.className = "booking-card";
+
+            div.innerHTML = `
+                <b>Бронь #${b.id}</b><br>
+                Номер: ${b.roomId}<br>
+                Гость: ${b.guestName}<br>
+                С: ${b.checkIn}<br>
+                По: ${b.checkOut}<br>
+                Цена: ${b.totalPrice} BYN<br><br>
+                <button class="btn" onclick="deleteBooking(${b.id})">Удалить</button>
+            `;
+
+            box.appendChild(div);
+        });
+    }
+
+    async function deleteBooking(id) {
+        await fetch(`http://localhost:8081/bookings/${id}`, {
+            method: "DELETE"
+        });
+
+        loadBookings();
+    }
+
+    renderRooms();
+    loadBookings();
+</script>
+
+</body>
+</html>
